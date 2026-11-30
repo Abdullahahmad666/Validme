@@ -6,7 +6,8 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { sessionKey } from "@/hooks/useSession";
+import { emailsKey } from "@/components/settings/AccountEmail";
+import { meKey, sessionKey } from "@/hooks/useSession";
 import { auth } from "@/services/auth";
 
 export function VerifyEmail() {
@@ -21,6 +22,8 @@ export function VerifyEmail() {
     try {
       const session = await auth.verifyEmail(decodeURIComponent(key));
       qc.setQueryData(sessionKey, session);
+      // A confirmed sign-in email change replaces the account's address: refetch what shows it.
+      await Promise.all([qc.invalidateQueries({ queryKey: meKey }), qc.invalidateQueries({ queryKey: emailsKey })]);
       router.replace(session.isAuthenticated ? "/dashboard" : "/login");
     } catch {
       setState("failed");

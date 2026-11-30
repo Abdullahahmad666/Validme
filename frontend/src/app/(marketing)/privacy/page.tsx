@@ -152,17 +152,24 @@ export default function PrivacyPage() {
 
             <h2>Your choices and rights</h2>
             <ul>
-              <li>You can update your name, revoke API keys and delete projects from the app.</li>
               <li>
-                You can ask us to export or delete your account and data. See the <Link href="/contact">contact page</Link>
-                .
+                You can update your name, change your sign-in email (confirmed by a link to the new address; the old one is
+                told), revoke API keys and delete projects from the app.
+              </li>
+              <li>You can delete your account yourself from your profile. An active plan is cancelled first.</li>
+              <li>
+                You can ask us to export your data. See the <Link href="/contact">contact page</Link>.
               </li>
             </ul>
 
             <h2>Retention</h2>
             <p>
               We keep your data while your account is active. Search results may be cached for up to 7 days to avoid
-              repeating identical queries. When you delete your account, your projects and research data are deleted.
+              repeating identical queries. When you delete your account, we delete it straight away with your projects,
+              reports, evidence, watched pages, Validation Lab pages and their answers, credits, usage history and API keys.
+              We keep only a one-way fingerprint of your email address (not the address itself), so the same address
+              can&apos;t collect the free signup credit again. Your payment provider keeps its own invoices and payment
+              records, as the law requires.
             </p>
 
             <h2>Changes</h2>

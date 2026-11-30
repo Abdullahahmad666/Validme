@@ -45,3 +45,61 @@ def notify_write_scopes(key: ApiKey, added: list[str]) -> None:
 def revoke_api_key(key: ApiKey) -> None:
     key.revoked = True
     key.save(update_fields=["revoked"])
+
+
+# --- Account deletion ----------------------------------------------------------------------------
+
+
+class ResearchStillRunning(Exception):
+    pass
+
+
+def email_fingerprint(email: str) -> str:
+    """HMAC of the normalised address. Survives as the only trace of a deleted account (see RetiredEmail)."""
+    import hashlib
+    import hmac
+
+    from django.conf import settings
+
+    key = (settings.LAB_HASH_KEY or settings.SECRET_KEY).encode()
+    return hmac.new(key, b"deleted-email|" + email.strip().lower().encode(), hashlib.sha256).hexdigest()
+
+
+def retire_email(email: str) -> None:
+    from accounts.models import RetiredEmail
+
+    if email:
+        RetiredEmail.objects.get_or_create(fingerprint=email_fingerprint(email))
+
+
+def uses_retired_email(user: User) -> bool:
+    """True when any of this user's addresses belonged to another account before (deleted, or changed away from)."""
+    from allauth.account.models import EmailAddress
+
+    from accounts.models import RetiredEmail
+
+    emails = {user.email, *EmailAddress.objects.filter(user=user).values_list("email", flat=True)}
+    prints = [email_fingerprint(e) for e in emails if e]
+    return RetiredEmail.objects.filter(fingerprint__in=prints).exists()
+
+
+def delete_account(user: User) -> None:
+    """Delete the account and everything it owns (projects, evidence, reports, watches, Lab pages and their
+    responses, API keys, ledger). Refused while research is running. An active paid plan is revoked at Polar
+    first, so a deleted account is never billed again; if Polar can't be reached nothing is deleted."""
+    from allauth.account.models import EmailAddress
+
+    from billing.models import Subscription
+    from billing.providers import polar
+    from research.models import ResearchJob
+
+    if ResearchJob.objects.filter(project__owner=user, status__in=(ResearchJob.Status.PENDING, ResearchJob.Status.RUNNING)).exists():
+        raise ResearchStillRunning("Wait for your running research to finish, then delete your account.")
+    billable = Subscription.objects.filter(user=user, status__in=("on_trial", "active", "past_due", "unpaid"))
+    for sub in billable:
+        polar.revoke_subscription(sub.provider_subscription_id)  # raises ProviderUnavailable: nothing deleted
+    emails = {user.email, *EmailAddress.objects.filter(user=user).values_list("email", flat=True)}
+    with transaction.atomic():
+        for e in emails:
+            retire_email(e)
+        user.delete()

@@ -1,14 +1,23 @@
 import logging
 
 from django.db import transaction
-from rest_framework import generics, mixins, permissions, status, viewsets
+from rest_framework import generics, mixins, permissions, serializers, status, viewsets
 from rest_framework.exceptions import APIException
 from rest_framework.response import Response
+from rest_framework.throttling import ScopedRateThrottle
+from rest_framework.views import APIView
 
 from accounts.models import ApiKey
 from accounts.scopes import WRITE_SCOPES
 from accounts.serializers import ApiKeySerializer, MeSerializer
-from accounts.services import TooManyApiKeys, issue_api_key, notify_write_scopes, revoke_api_key
+from accounts.services import (
+    ResearchStillRunning,
+    TooManyApiKeys,
+    delete_account,
+    issue_api_key,
+    notify_write_scopes,
+    revoke_api_key,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -76,3 +85,49 @@ class ApiKeyViewSet(
 
     def perform_destroy(self, instance):
         revoke_api_key(instance)
+
+
+class DeleteAccountSerializer(serializers.Serializer):
+    password = serializers.CharField(required=False, allow_blank=True, max_length=4096, trim_whitespace=False)
+    confirm_email = serializers.CharField(required=False, allow_blank=True, max_length=254)
+
+
+class DeleteAccountView(APIView):
+    """POST /me/delete {password} (or {confirm_email} for accounts without a password, e.g. Google sign-in).
+    Deletes the account and everything it owns, after revoking any paid plan. Web sessions only."""
+
+    permission_classes = [permissions.IsAuthenticated, NoApiKeyForAccountChanges]
+    throttle_scope = "account"
+
+    def get_throttles(self):
+        return [*super().get_throttles(), ScopedRateThrottle()]
+
+    def post(self, request):
+        from django.contrib.auth import logout
+
+        from billing.providers.polar import ProviderUnavailable
+
+        body = DeleteAccountSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        user = request.user
+        if user.has_usable_password():
+            if not user.check_password(body.validated_data.get("password", "")):
+                return Response(
+                    {"error": {"code": "wrong_password", "message": "That password isn't right."}}, status=status.HTTP_400_BAD_REQUEST
+                )
+        elif body.validated_data.get("confirm_email", "").strip().lower() != user.email.lower():
+            return Response(
+                {"error": {"code": "confirm_email", "message": "Type your sign-in email exactly to confirm."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        try:
+            delete_account(user)
+        except ResearchStillRunning as exc:
+            return Response({"error": {"code": "research_running", "message": str(exc)}}, status=status.HTTP_409_CONFLICT)
+        except ProviderUnavailable as exc:
+            return Response(
+                {"error": {"code": "provider_unavailable", "message": str(exc)}}, status=status.HTTP_503_SERVICE_UNAVAILABLE
+            )
+        logout(request)
+        logger.info("account deleted")
+        return Response(status=status.HTTP_204_NO_CONTENT)

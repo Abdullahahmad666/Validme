@@ -56,6 +56,8 @@ Each stage writes a `JobStage` row so the progress screen shows real status (no 
 | Method | Path | Purpose |
 |---|---|---|
 | GET/PATCH | `/me` | profile + credit balance (credits read-only) |
+| POST | `/me/delete` | delete the account: `{password}`, or `{confirm_email}` without a password; web sessions only, throttled; 409 while research runs; revokes a billable Polar plan first (503 and nothing deleted if Polar fails); stores a `RetiredEmail` fingerprint |
+| allauth | `/_allauth/browser/v1/account/email` | change sign-in email (allauth `ACCOUNT_CHANGE_EMAIL`): POST adds the new address unverified, PUT resends, DELETE cancels; the confirmed link makes it primary and removes the old one, which gets a notification. Addresses another account uses are refused (`accounts.adapter`) |
 | GET | `/dashboard/summary` | KPI counts (projects, reports, evidence, active jobs) — own data only |
 | GET/POST | `/api-keys` | list / issue MCP API key (raw key returned once; only SHA-256 stored) |
 | DELETE | `/api-keys/{id}` | revoke key |

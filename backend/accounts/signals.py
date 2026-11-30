@@ -1,5 +1,5 @@
 from allauth.account.models import EmailAddress
-from allauth.account.signals import email_confirmed, user_signed_up
+from allauth.account.signals import email_changed, email_confirmed, user_signed_up
 from django.conf import settings
 from django.dispatch import receiver
 
@@ -12,6 +12,10 @@ def grant_signup_credits_once(user) -> bool:
     verified = EmailAddress.objects.filter(user=user, verified=True).exists()
     if not verified and settings.ACCOUNT_EMAIL_VERIFICATION != "none":
         return False
+    from accounts.services import uses_retired_email
+
+    if uses_retired_email(user):
+        return False  # this address already belonged to an account (and its free credits) before
     return grant_credits(user, settings.FREE_SIGNUP_CREDITS, "signup_grant", idempotency_key=f"signup_grant:{user.pk}")
 
 
@@ -24,3 +28,12 @@ def on_signed_up(sender, request, user, **kwargs) -> None:
 @receiver(email_confirmed)
 def on_email_confirmed(sender, request, email_address, **kwargs) -> None:
     grant_signup_credits_once(email_address.user)
+
+
+@receiver(email_changed)
+def on_email_changed(sender, request, user, from_email_address, to_email_address, **kwargs) -> None:
+    # The replaced address can't be used to sign up again for another free credit.
+    from accounts.services import retire_email
+
+    if from_email_address is not None:
+        retire_email(from_email_address.email)

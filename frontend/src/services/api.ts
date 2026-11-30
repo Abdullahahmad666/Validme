@@ -84,6 +84,10 @@ export function evidenceQuery(f: EvidenceFilters): string {
 export const api = {
   me: () => request<Me>("/me"),
   updateMe: (patch: Pick<Me, "first_name" | "last_name">) => request<Me>("/me", { method: "PATCH", body: json(patch) }),
+  /** Deletes the account and everything it owns (revokes a paid plan first). Password, or the email for
+   *  accounts without one (Google sign-in). */
+  deleteAccount: (confirm: { password: string } | { confirm_email: string }) =>
+    request<void>("/me/delete", { method: "POST", body: json(confirm) }),
   billingPacks: () => request<BillingPacks>("/billing/packs"),
   startCheckout: (pack: string) => request<{ url: string }>("/billing/checkout", { method: "POST", body: json({ pack }) }),
   subscribe: (plan: "founder" | "pro", interval: BillingInterval) =>

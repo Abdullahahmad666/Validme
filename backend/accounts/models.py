@@ -34,3 +34,12 @@ class ApiKey(models.Model):
         chosen = clean_scopes(scopes) if scopes is not None else list(DEFAULT_SCOPES)
         key = cls.objects.create(user=user, name=name, prefix=raw[:12], key_hash=cls.hash(raw), scopes=chosen)
         return key, raw
+
+
+class RetiredEmail(models.Model):
+    """A one-way fingerprint (HMAC) of an address that no longer belongs to an account: the account was deleted, or
+    an email change replaced it. Kept so the address can't collect the free signup credits a second time. The
+    address itself is not stored."""
+
+    fingerprint = models.CharField(max_length=64, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)

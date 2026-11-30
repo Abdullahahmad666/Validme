@@ -12,6 +12,9 @@ export type AuthResponse = {
   errors?: AuthErrorItem[];
 };
 
+/** One of the account's email addresses (allauth /account/email). An unverified one is a pending change. */
+export type EmailAddressInfo = { email: string; primary: boolean; verified: boolean };
+
 export type SocialProvider = { id: string; name: string; flows: string[] };
 
 export type AuthConfig = {
