@@ -18,6 +18,12 @@ describe("pricing catalog", () => {
       ["starter", 6, 19],
       ["builder", 20, 49],
     ]);
+    // Mirrors LAB_PAGES / LAB_SURVEYS in backend/config/settings.py (checked there by billing/tests/test_plan_matrix.py).
+    expect(Object.values(PLAN_PRICES).map((p) => [p.id, p.labPages, p.labSurveys])).toEqual([
+      ["free", 1, 1],
+      ["founder", 3, 3],
+      ["pro", 10, 10],
+    ]);
     expect(yearlySavingMonths(PLAN_PRICES.founder)).toBe(2);
     expect(yearlySavingMonths(PLAN_PRICES.free)).toBe(0);
   });

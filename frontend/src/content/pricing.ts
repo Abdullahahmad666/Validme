@@ -24,15 +24,18 @@ export type PlanPrice = {
   maxRunning: number;
   /** KEYWORD_LOOKUPS_MONTHLY: keywords looked up per month (paid search-demand data). */
   keywordLookups: number;
+  /** LAB_PAGES / LAB_SURVEYS: Validation Lab test pages and surveys per account. */
+  labPages: number;
+  labSurveys: number;
 };
 
 /** MONITORING_MAX_WATCHES_PER_PROJECT: applies on every plan. */
 export const WATCHES_PER_PROJECT = 20;
 
 export const PLAN_PRICES: Record<PlanId, PlanPrice> = {
-  free: { id: "free", name: "Free", month: null, year: null, monthlyCredits: 0, watches: 3, dailyChecks: false, aiSummariesPerDay: 10, maxRunning: 1, keywordLookups: 10 },
-  founder: { id: "founder", name: "Founder", month: 19, year: 190, monthlyCredits: 4, watches: 20, dailyChecks: true, aiSummariesPerDay: 100, maxRunning: 3, keywordLookups: 100 },
-  pro: { id: "pro", name: "Pro", month: 39, year: 390, monthlyCredits: 10, watches: 50, dailyChecks: true, aiSummariesPerDay: 300, maxRunning: 5, keywordLookups: 300 },
+  free: { id: "free", name: "Free", month: null, year: null, monthlyCredits: 0, watches: 3, dailyChecks: false, aiSummariesPerDay: 10, maxRunning: 1, keywordLookups: 10, labPages: 1, labSurveys: 1 },
+  founder: { id: "founder", name: "Founder", month: 19, year: 190, monthlyCredits: 4, watches: 20, dailyChecks: true, aiSummariesPerDay: 100, maxRunning: 3, keywordLookups: 100, labPages: 3, labSurveys: 3 },
+  pro: { id: "pro", name: "Pro", month: 39, year: 390, monthlyCredits: 10, watches: 50, dailyChecks: true, aiSummariesPerDay: 300, maxRunning: 5, keywordLookups: 300, labPages: 10, labSurveys: 10 },
 };
 
 /** Credit-pack buyers without a plan ("paid" in the backend): all depths, free-plan monitoring. */

@@ -293,6 +293,11 @@ export const CREDIT_EXPLAINER = [
   { depth: "Deep", credits: 4, body: "The widest search budget for ideas you're close to committing to." },
 ] as const;
 
+function labLabel(p: { labPages: number; labSurveys: number }): string {
+  const n = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+  return `${n(p.labPages, "page")}, ${n(p.labSurveys, "survey")}`;
+}
+
 export const PLAN_COMPARISON: { feature: string; free: string; founder: string; pro: string }[] = [
   {
     feature: "Research credits",
@@ -321,6 +326,12 @@ export const PLAN_COMPARISON: { feature: string; free: string; founder: string; 
     free: String(FREE.keywordLookups),
     founder: String(F.keywordLookups),
     pro: String(P.keywordLookups),
+  },
+  {
+    feature: "Validation Lab test pages and surveys",
+    free: labLabel(FREE),
+    founder: labLabel(F),
+    pro: labLabel(P),
   },
   { feature: "Weekly digest email", free: "Included", founder: "Included", pro: "Included" },
   { feature: "Research jobs at once", free: String(FREE.maxRunning), founder: String(F.maxRunning), pro: String(P.maxRunning) },
