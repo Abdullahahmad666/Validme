@@ -500,6 +500,8 @@ export function MonitoringView({ projectId }: { projectId: string }) {
   const list = watches.data ?? [];
   const slots = lim ? Math.max(0, lim.max_watches - lim.used) : 0;
   const full = !!lim && slots === 0;
+  // After a downgrade (plan ended, pack refunded) the oldest pages up to the limit keep running; the rest wait.
+  const waiting = lim ? Math.max(0, lim.used - lim.max_watches) : 0;
 
   if (project.isError && project.error instanceof ApiError && project.error.status === 404) {
     return <EmptyState title="Project not found" body="It may have been deleted, or it belongs to another account." actionHref="/projects" actionLabel="My projects" />;
@@ -545,7 +547,10 @@ export function MonitoringView({ projectId }: { projectId: string }) {
         aside={
           lim ? (
             <span className="text-xs text-muted-foreground">
-              {lim.used} of {lim.max_watches} pages watched · {canDaily ? "daily or weekly checks" : "weekly checks"}
+              {waiting > 0
+                ? `${lim.used} pages · your plan checks ${lim.max_watches}`
+                : `${lim.used} of ${lim.max_watches} pages watched`}{" "}
+              · {canDaily ? "daily or weekly checks" : "weekly checks"}
             </span>
           ) : undefined
         }
@@ -553,7 +558,9 @@ export function MonitoringView({ projectId }: { projectId: string }) {
         <div className="flex flex-col gap-4">
           {full && (
             <p className="rounded-control bg-warning/10 p-3 text-sm text-warning-text">
-              You&apos;re watching as many pages as your plan allows.{" "}
+              {waiting > 0
+                ? `Your plan checks ${lim!.max_watches} page${lim!.max_watches === 1 ? "" : "s"}: the ${waiting} newest wait until you upgrade or remove some. `
+                : "You're watching as many pages as your plan allows. "}
               {me.data?.plan === "pro" ? (
                 "Remove a page below to watch another."
               ) : (
