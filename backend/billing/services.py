@@ -186,8 +186,15 @@ def _subscription_event(sub_id: str, data: dict) -> str:
             try:
                 user = User.objects.get(pk=int(meta.get("user_id", "")))
             except (User.DoesNotExist, ValueError, TypeError):
-                logger.warning("subscription %s without a known user", sub_id)
-                return "ignored unknown user"
+                # Our own signed checkout, but the account is gone (deleted while checkout was finishing): stop the
+                # plan so a deleted account is never billed. If Polar can't be reached, it redelivers.
+                logger.warning("subscription %s for a deleted account: revoking", sub_id)
+                if not data.get("ended_at"):
+                    try:
+                        provider.revoke_subscription(sub_id)
+                    except provider.ProviderUnavailable as exc:
+                        raise WebhookRetry(f"couldn't revoke subscription {sub_id} of a deleted account") from exc
+                return "revoked subscription of a deleted account"
             sub = Subscription(user=user, provider=provider.NAME, provider_subscription_id=sub_id)
         event_at = _dt(data.get("modified_at")) or _dt(data.get("created_at"))
         if event_at and sub.provider_updated_at and event_at < sub.provider_updated_at:

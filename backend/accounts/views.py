@@ -115,7 +115,7 @@ class DeleteAccountView(APIView):
                 return Response(
                     {"error": {"code": "wrong_password", "message": "That password isn't right."}}, status=status.HTTP_400_BAD_REQUEST
                 )
-        elif body.validated_data.get("confirm_email", "").strip().lower() != user.email.lower():
+        elif not user.email or body.validated_data.get("confirm_email", "").strip().lower() != user.email.lower():
             return Response(
                 {"error": {"code": "confirm_email", "message": "Type your sign-in email exactly to confirm."}},
                 status=status.HTTP_400_BAD_REQUEST,

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { pendingEmail } from "@/components/settings/AccountEmail";
+import { needsReauth, pendingEmail } from "@/components/settings/AccountEmail";
 import { DELETION_EFFECTS } from "@/components/settings/DeleteAccount";
 import { api } from "@/services/api";
 import { auth, AuthError } from "@/services/auth";
@@ -45,6 +45,25 @@ describe("sign-in email change", () => {
     const err = await auth.changeEmail("taken@x.test").catch((e) => e);
     expect(err).toBeInstanceOf(AuthError);
     expect((err as AuthError).fieldErrors().email).toBe("Another account already uses this email.");
+  });
+});
+
+describe("re-authentication", () => {
+  it("recognises allauth's 'confirm it's you first' answer, and nothing else", () => {
+    expect(needsReauth(new AuthError(401, []))).toBe(true);
+    expect(needsReauth(new AuthError(400, []))).toBe(false);
+    expect(needsReauth(new Error("x"))).toBe(false);
+  });
+
+  it("posts the password to allauth's reauthenticate endpoint", async () => {
+    vi.stubGlobal("document", { cookie: "csrftoken=tok" });
+    const fetch = respond(200, { status: 200, data: {} });
+    vi.stubGlobal("fetch", fetch);
+    await auth.reauthenticate("pw");
+    expect(fetch.mock.calls[0][0]).toBe("/_allauth/browser/v1/auth/reauthenticate");
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ password: "pw" });
+    vi.stubGlobal("fetch", respond(400, { status: 400, errors: [{ code: "incorrect_password", param: "password", message: "Incorrect password." }] }));
+    await expect(auth.reauthenticate("bad")).rejects.toBeInstanceOf(AuthError);
   });
 });
 

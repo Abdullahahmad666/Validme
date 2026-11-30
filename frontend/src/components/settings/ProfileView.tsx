@@ -105,10 +105,11 @@ function DetailsForm({ m }: { m: Me }) {
 
 function SignInEmail() {
   const me = useMe();
-  if (!me.data) return null;
+  const session = useSession();
+  if (!me.data || !session.data?.isAuthenticated) return null;
   return (
     <Card id="email-h" icon={Mail} title="Sign-in email">
-      <AccountEmail current={me.data.email} />
+      <AccountEmail current={me.data.email} hasPassword={session.data.user.has_usable_password} />
     </Card>
   );
 }

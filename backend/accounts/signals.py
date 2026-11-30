@@ -35,5 +35,5 @@ def on_email_changed(sender, request, user, from_email_address, to_email_address
     # The replaced address can't be used to sign up again for another free credit.
     from accounts.services import retire_email
 
-    if from_email_address is not None:
+    if from_email_address is not None and from_email_address.verified:
         retire_email(from_email_address.email)

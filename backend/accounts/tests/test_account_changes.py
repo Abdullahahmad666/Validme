@@ -18,6 +18,7 @@ from projects.models import Project
 from research.models import ResearchJob
 
 EMAILS = "/_allauth/browser/v1/account/email"
+REAUTH = "/_allauth/browser/v1/auth/reauthenticate"
 PASSWORD = "a-strong-pass-123"
 
 
@@ -38,6 +39,8 @@ def member(db, settings):
     c = Client()
     assert post_json(c, SIGNUP, {"email": "old@example.com", "password": PASSWORD}).status_code == 200
     assert post_json(c, VERIFY, {"key": verification_key_from_outbox()}).status_code == 200
+    # Email changes need a recent password check (ACCOUNT_REAUTHENTICATION_REQUIRED), as after a normal login.
+    assert post_json(c, REAUTH, {"password": PASSWORD}).status_code == 200
     mail.outbox.clear()
     return c, User.objects.get(email="old@example.com")
 
@@ -162,6 +165,10 @@ def test_paid_plan_is_revoked_first_and_a_provider_failure_deletes_nothing(membe
     Subscription.objects.create(
         user=user, provider="polar", provider_subscription_id="sub_old", plan="pro", variant_id="p", status="expired"
     )
+    # Cancelled at period end can still be un-cancelled in Polar's portal and bill again: revoked too.
+    Subscription.objects.create(
+        user=user, provider="polar", provider_subscription_id="sub_cancelled", plan="pro", variant_id="p", status="cancelled"
+    )
     revoked = []
 
     def down(sub_id):
@@ -173,13 +180,18 @@ def test_paid_plan_is_revoked_first_and_a_provider_failure_deletes_nothing(membe
 
     monkeypatch.setattr(polar, "revoke_subscription", revoked.append)
     assert _delete(c, {"password": PASSWORD}).status_code == 204
-    assert revoked == ["sub_live"]  # only plans that could still bill
+    assert sorted(revoked) == ["sub_cancelled", "sub_live"]  # everything not known to be over
     assert not Subscription.objects.filter(user_id=user.pk).exists()
 
 
 class _Resp:
-    def __init__(self, status, text=""):
-        self.status_code, self.text = status, text
+    def __init__(self, status, body=None):
+        self.status_code, self._body = status, body
+
+    def json(self):
+        if self._body is None:
+            raise ValueError("no json")
+        return self._body
 
     def raise_for_status(self):
         if self.status_code >= 400:
@@ -193,9 +205,9 @@ class _Resp:
     ("reply", "ok"),
     [
         (_Resp(200), True),
-        (_Resp(404), True),
-        (_Resp(403, '{"error":"AlreadyCanceledSubscription"}'), True),
-        (_Resp(403, '{"error":"InsufficientScope"}'), False),  # a token without permission must not look "done"
+        (_Resp(404), False),  # maybe the wrong organization or environment: never assume the plan is gone
+        (_Resp(403, {"error": "AlreadyCanceledSubscription"}), True),
+        (_Resp(403, {"error": "InsufficientScope"}), False),  # a token without permission must not look "done"
         (_Resp(500), False),
     ],
 )
@@ -211,3 +223,125 @@ def test_polar_revoke_only_treats_real_answers_as_done(reply, ok, settings, monk
         with pytest.raises(polar.ProviderUnavailable):
             polar.revoke_subscription("sub_1")
     assert seen == ["https://sandbox-api.polar.sh/v1/subscriptions/sub_1"]
+
+
+# --- Security review fixes ----------------------------------------------------------------------
+
+
+def test_google_sign_in_never_lands_in_an_account_that_only_has_the_address_pending(member, make_user, monkeypatch):
+    """Someone adds your address as a pending change; your "Continue with Google" must not sign you into their
+    account (account fixation)."""
+    from allauth.socialaccount.models import SocialAccount, SocialLogin
+
+    from accounts.adapter import SocialAccountAdapter
+
+    # Email authentication is on for Google in settings; skip the provider-app lookup tests don't configure.
+    monkeypatch.setattr(SocialAccountAdapter, "can_authenticate_by_email", lambda self, login, email: True)
+    c, attacker = member
+    post_json(c, EMAILS, {"email": "victim@example.com"})
+    assert EmailAddress.objects.filter(user=attacker, email="victim@example.com", verified=False).exists()
+    login = SocialLogin(
+        user=User(email="victim@example.com"),
+        account=SocialAccount(provider="google", uid="g-1"),
+        email_addresses=[EmailAddress(email="victim@example.com", verified=True, primary=True)],
+    )
+    assert SocialAccountAdapter().authenticate_by_email(login) is None
+    victim = make_user("victim2@example.com")
+    EmailAddress.objects.create(user=victim, email="victim2@example.com", verified=True, primary=True)
+    login.email_addresses = [EmailAddress(email="victim2@example.com", verified=True, primary=True)]
+    assert SocialAccountAdapter().authenticate_by_email(login) == (victim, "victim2@example.com")
+
+
+def test_a_pending_claim_never_blocks_the_real_owner_from_signing_up(member):
+    c, attacker = member
+    post_json(c, EMAILS, {"email": "owner@example.com"})
+    owner = Client()
+    r = post_json(owner, SIGNUP, {"email": "owner@example.com", "password": PASSWORD})
+    assert r.status_code == 200, r.content
+    assert User.objects.filter(email="owner@example.com").exists()
+    assert not EmailAddress.objects.filter(user=attacker, email__iexact="owner@example.com").exists()
+
+
+def test_changing_email_needs_a_recent_password_check(member, settings):
+    c, user = member
+    settings.ACCOUNT_REAUTHENTICATION_TIMEOUT = -1  # the sign-in is "too old"
+    r = post_json(c, EMAILS, {"email": "new@example.com"})
+    assert r.status_code == 401 and any(f["id"] == "reauthenticate" for f in r.json()["data"]["flows"])
+    assert not EmailAddress.objects.filter(email="new@example.com").exists()
+    settings.ACCOUNT_REAUTHENTICATION_TIMEOUT = 300
+    assert post_json(c, REAUTH, {"password": "nope"}).status_code == 400
+    assert post_json(c, REAUTH, {"password": PASSWORD}).status_code == 200
+    assert post_json(c, EMAILS, {"email": "new@example.com"}).status_code == 200
+
+
+def test_unverified_addresses_are_never_retired(db, settings):
+    """Signing up as someone else's address (unverified) and deleting must not cost them their free credit."""
+    settings.ACCOUNT_EMAIL_VERIFICATION = "optional"
+    squatter = User.objects.create_user("sq", "victim@example.com", PASSWORD)
+    EmailAddress.objects.create(user=squatter, email="victim@example.com", verified=False, primary=True)
+    c = Client()
+    c.force_login(squatter)
+    assert _delete(c, {"password": PASSWORD}).status_code == 204
+    assert not RetiredEmail.objects.exists()
+
+
+def test_deleting_keeps_published_test_page_addresses_from_being_reused(member):
+    from django.utils import timezone
+
+    from lab.models import LabPage, RetiredSlug, Survey
+
+    c, user = member
+    project = Project.objects.create(owner=user, name="Lab")
+    LabPage.objects.create(project=project, title="Live", slug="my-live-page", published_at=timezone.now(), blocks=[])
+    LabPage.objects.create(project=project, title="Draft", blocks=[])
+    Survey.objects.create(project=project, title="S", slug="my-survey", published_at=timezone.now(), questions=[])
+    assert _delete(c, {"password": PASSWORD}).status_code == 204
+    assert set(RetiredSlug.objects.values_list("slug", flat=True)) == {"my-live-page", "my-survey"}
+
+
+def test_deleting_a_project_also_retires_its_published_addresses(api, user):
+    from django.utils import timezone
+
+    from lab.models import LabPage, RetiredSlug
+
+    project = Project.objects.create(owner=user, name="Lab")
+    LabPage.objects.create(project=project, title="Live", slug="proj-live", published_at=timezone.now(), blocks=[])
+    assert api.delete(f"/api/projects/{project.id}").status_code == 204
+    assert RetiredSlug.objects.filter(slug="proj-live").exists()
+
+
+def test_account_without_a_password_or_email_cant_be_deleted_by_an_empty_confirmation(user):
+    user.set_unusable_password()
+    user.email = ""
+    user.save()
+    c = Client()
+    c.force_login(user)
+    assert _delete(c, {"confirm_email": ""}).status_code == 400
+    assert User.objects.filter(pk=user.pk).exists()
+
+
+def test_delete_requires_the_csrf_token(member):
+    c, user = member
+    strict = Client(enforce_csrf_checks=True)
+    strict.cookies = c.cookies
+    r = strict.post("/api/me/delete", json.dumps({"password": PASSWORD}), content_type="application/json")
+    assert r.status_code == 403 and User.objects.filter(pk=user.pk).exists()
+
+
+def test_signed_subscription_for_a_deleted_account_is_revoked(db, settings, monkeypatch):
+    from billing.services import checkout_sig, handle_webhook
+
+    settings.SUBSCRIPTION_PLANS = [{"id": "founder", "monthly_product_id": "pf", "monthly_credits": 4}]
+    revoked = []
+    monkeypatch.setattr(polar, "revoke_subscription", revoked.append)
+    event = {
+        "type": "subscription.created",
+        "data": {
+            "id": "sub_ghost",
+            "status": "active",
+            "product_id": "pf",
+            "metadata": {"user_id": "999999", "plan": "founder", "sig": checkout_sig(999999, "founder")},
+        },
+    }
+    assert handle_webhook(event) == "revoked subscription of a deleted account"
+    assert revoked == ["sub_ghost"] and not Subscription.objects.exists()

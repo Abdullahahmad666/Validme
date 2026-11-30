@@ -226,8 +226,14 @@ ACCOUNT_LOGIN_ON_EMAIL_CONFIRMATION = True
 # Changing the sign-in email: the new address is added unverified and replaces the old one only once its link is
 # clicked; the old address is told about the change (and about password changes).
 ACCOUNT_ADAPTER = "accounts.adapter.AccountAdapter"  # refuses addresses another account uses
+SOCIALACCOUNT_ADAPTER = "accounts.adapter.SocialAccountAdapter"  # Google sign-in matches verified addresses only
 ACCOUNT_CHANGE_EMAIL = True
 ACCOUNT_EMAIL_NOTIFICATIONS = True
+# Changing email needs a fresh password check (or Google re-sign-in) within the last few minutes, so a borrowed or
+# stolen session can't move the account to another address.
+ACCOUNT_REAUTHENTICATION_REQUIRED = True
+# Confirmation emails to arbitrary addresses: a few per hour per account (allauth's default is 10 a minute).
+ACCOUNT_RATE_LIMITS = {"manage_email": env("ACCOUNT_RATE_MANAGE_EMAIL", default="5/h/user,20/h/ip")}
 HEADLESS_ONLY = True
 HEADLESS_CLIENTS = ("browser",)
 HEADLESS_FRONTEND_URLS = {

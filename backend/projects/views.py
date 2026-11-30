@@ -78,7 +78,11 @@ class ProjectViewSet(viewsets.ModelViewSet):
                 {"error": {"code": "research_running", "message": "Research is still running. Delete the project once it finishes."}},
                 status=status.HTTP_409_CONFLICT,
             )
-        project.delete()
+        from lab.models import retire_published_slugs
+
+        with transaction.atomic():
+            retire_published_slugs(Project.objects.filter(pk=project.pk))
+            project.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     def _draft(self) -> Project:

@@ -80,6 +80,12 @@ export const auth = {
     if (r.status !== 200) throw new AuthError(r.status, r.errors ?? []);
   },
 
+  /** Confirm the password again: account changes (sign-in email) need a recent check (allauth reauthentication). */
+  reauthenticate: async (password: string) => {
+    const r = await call("/auth/reauthenticate", { method: "POST", body: JSON.stringify({ password }) });
+    if (r.status !== 200) throw new AuthError(r.status, r.errors ?? []);
+  },
+
   /** The account's addresses; an unverified, non-primary one is a sign-in email change waiting for its link. */
   emails: async () => emailList(await call("/account/email")),
 
@@ -103,14 +109,14 @@ export const auth = {
    * OAuth must be a top-level navigation, so allauth expects a real form POST
    * (not fetch). The browser is redirected to Google, then back to callbackUrl.
    */
-  redirectToProvider: (provider: string, callbackUrl: string) => {
+  redirectToProvider: (provider: string, callbackUrl: string, process: "login" | "reauthenticate" = "login") => {
     const form = document.createElement("form");
     form.method = "POST";
     form.action = `${AUTH_URL}/auth/provider/redirect`;
     const fields: Record<string, string> = {
       provider,
       callback_url: callbackUrl,
-      process: "login",
+      process,
       csrfmiddlewaretoken: getCsrfToken() ?? "",
     };
     for (const [name, value] of Object.entries(fields)) {

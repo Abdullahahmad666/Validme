@@ -166,9 +166,10 @@ export default function PrivacyPage() {
             <p>
               We keep your data while your account is active. Search results may be cached for up to 7 days to avoid
               repeating identical queries. When you delete your account, we delete it straight away with your projects,
-              reports, evidence, watched pages, Validation Lab pages and their answers, credits, usage history and API keys.
-              We keep only a one-way fingerprint of your email address (not the address itself), so the same address
-              can&apos;t collect the free signup credit again. Your payment provider keeps its own invoices and payment
+              reports, evidence, watched pages, Validation Lab pages and their answers, credits, usage history, product
+              analytics events and API keys. Addresses of test pages you published stay reserved so nobody else can use them.
+              We keep only a fingerprint of your verified email address (a keyed hash made with a secret only our server
+              holds, not the address itself), so the same address can&apos;t collect the free signup credit again. Your payment provider keeps its own invoices and payment
               records, as the law requires.
             </p>
 
