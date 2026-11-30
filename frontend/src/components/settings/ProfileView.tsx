@@ -2,6 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Coins, CreditCard, KeyRound, LogOut, Mail, UserRound } from "lucide-react";
+import { AccountEmail } from "@/components/settings/AccountEmail";
+import { DeleteAccount } from "@/components/settings/DeleteAccount";
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -86,16 +88,6 @@ function DetailsForm({ m }: { m: Me }) {
         <FormField id="last_name" label="Last name" optional error={fieldErrors.last_name}>
           <Input className="h-11" maxLength={150} autoComplete="family-name" value={last} onChange={(e) => setLast(e.target.value)} {...fieldA11y("last_name", fieldErrors.last_name)} />
         </FormField>
-        <div className="sm:col-span-2">
-          <FormField id="email" label="Email" hint="Your sign-in email. It can't be changed here yet; contact us if you need it changed.">
-            <div className="flex h-11 items-center gap-2 rounded-lg border border-input bg-muted/40 px-3 text-sm text-muted-foreground">
-              <Mail className="size-4" aria-hidden />
-              <span id="email" className="truncate">
-                {m.email}
-              </span>
-            </div>
-          </FormField>
-        </div>
         {save.isError && !Object.keys(fieldErrors).length && (
           <p role="alert" className="text-sm text-destructive-text sm:col-span-2">
             {save.error instanceof ApiError ? save.error.message : "Couldn't save. Please try again."}
@@ -109,6 +101,24 @@ function DetailsForm({ m }: { m: Me }) {
       </form>
     </Card>
   );
+}
+
+function SignInEmail() {
+  const me = useMe();
+  const session = useSession();
+  if (!me.data || !session.data?.isAuthenticated) return null;
+  return (
+    <Card id="email-h" icon={Mail} title="Sign-in email">
+      <AccountEmail current={me.data.email} hasPassword={session.data.user.has_usable_password} />
+    </Card>
+  );
+}
+
+function Danger() {
+  const me = useMe();
+  const session = useSession();
+  if (!me.data || !session.data?.isAuthenticated) return null;
+  return <DeleteAccount email={me.data.email} hasPassword={session.data.user.has_usable_password} plan={me.data.plan} />;
 }
 
 function Password() {
@@ -228,7 +238,7 @@ function SignOut() {
   );
 }
 
-/** The signed-in founder's profile: name, password, plan at a glance, log out. */
+/** The signed-in founder's profile: name, sign-in email, password, plan at a glance, log out, delete account. */
 export function ProfileView() {
   // Account data may already be cached when this page hydrates; render it only after hydration so the first
   // client render matches the server's.
@@ -237,9 +247,11 @@ export function ProfileView() {
   return (
     <div className="flex flex-col gap-6">
       <Details />
+      <SignInEmail />
       <Password />
       <PlanSummary />
       <SignOut />
+      <Danger />
     </div>
   );
 }

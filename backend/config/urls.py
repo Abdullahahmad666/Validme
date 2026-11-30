@@ -3,7 +3,7 @@ from django.http import JsonResponse
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
-from accounts.views import ApiKeyViewSet, MeView
+from accounts.views import ApiKeyViewSet, DeleteAccountView, MeView
 from analytics.views import EventView
 from billing.views import CheckoutView, PacksView, PolarWebhookView, PortalView, SubscribeView, UsageMonthlyView, UsageView
 from distribution.views import DistributionRefreshView, DistributionView
@@ -45,6 +45,7 @@ urlpatterns = [
     path("accounts/", include("allauth.urls")),
     path("api/health", health),
     path("api/me", MeView.as_view()),
+    path("api/me/delete", DeleteAccountView.as_view()),
     path("api/dashboard/summary", DashboardSummaryView.as_view()),
     path("api/research/sources", SourcesView.as_view()),
     path("api/billing/packs", PacksView.as_view()),

@@ -1,5 +1,5 @@
 import { getCsrfToken, UNSAFE_METHODS } from "@/lib/csrf";
-import type { AuthConfig, AuthErrorItem, AuthResponse, Session } from "@/types/auth";
+import type { AuthConfig, AuthErrorItem, AuthResponse, EmailAddressInfo, Session } from "@/types/auth";
 
 // django-allauth headless, browser client (session cookie). Proxied by next.config.ts.
 const AUTH_URL = "/_allauth/browser/v1";
@@ -44,6 +44,12 @@ export function toSession(r: AuthResponse): Session {
   throw new AuthError(r.status, r.errors ?? []);
 }
 
+function emailList(r: AuthResponse): EmailAddressInfo[] {
+  const data = (r as unknown as { data?: unknown }).data;
+  if (r.status !== 200 || !Array.isArray(data)) throw new AuthError(r.status, r.errors ?? []);
+  return data as EmailAddressInfo[];
+}
+
 export const auth = {
   /** The auth service's config (e.g. which social providers are on). Throws unless it's a real 200 with data, so an
    *  unreachable or failing backend shows as a query error instead of crashing whoever reads it. */
@@ -74,6 +80,28 @@ export const auth = {
     if (r.status !== 200) throw new AuthError(r.status, r.errors ?? []);
   },
 
+  /** Confirm the password again: account changes (sign-in email) need a recent check (allauth reauthentication). */
+  reauthenticate: async (password: string) => {
+    const r = await call("/auth/reauthenticate", { method: "POST", body: JSON.stringify({ password }) });
+    if (r.status !== 200) throw new AuthError(r.status, r.errors ?? []);
+  },
+
+  /** The account's addresses; an unverified, non-primary one is a sign-in email change waiting for its link. */
+  emails: async () => emailList(await call("/account/email")),
+
+  /** Start changing the sign-in email: the new address gets a link, and replaces the old one once it's clicked. */
+  changeEmail: async (email: string) => emailList(await call("/account/email", { method: "POST", body: JSON.stringify({ email }) })),
+
+  /** Send the confirmation link to the pending address again. */
+  resendEmailLink: async (email: string) => {
+    const r = await call("/account/email", { method: "PUT", body: JSON.stringify({ email }) });
+    if (r.status !== 200) throw new AuthError(r.status, r.errors ?? []);
+  },
+
+  /** Cancel a pending change (removes the unverified address). */
+  cancelEmailChange: async (email: string) =>
+    emailList(await call("/account/email", { method: "DELETE", body: JSON.stringify({ email }) })),
+
   verifyEmail: async (key: string) =>
     toSession(await call("/auth/email/verify", { method: "POST", body: JSON.stringify({ key }) })),
 
@@ -81,14 +109,14 @@ export const auth = {
    * OAuth must be a top-level navigation, so allauth expects a real form POST
    * (not fetch). The browser is redirected to Google, then back to callbackUrl.
    */
-  redirectToProvider: (provider: string, callbackUrl: string) => {
+  redirectToProvider: (provider: string, callbackUrl: string, process: "login" | "reauthenticate" = "login") => {
     const form = document.createElement("form");
     form.method = "POST";
     form.action = `${AUTH_URL}/auth/provider/redirect`;
     const fields: Record<string, string> = {
       provider,
       callback_url: callbackUrl,
-      process: "login",
+      process,
       csrfmiddlewaretoken: getCsrfToken() ?? "",
     };
     for (const [name, value] of Object.entries(fields)) {

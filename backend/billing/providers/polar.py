@@ -145,3 +145,28 @@ def customer_portal_url(subscription_id: str) -> str:
     if not isinstance(url, str) or not url.startswith("https://"):
         raise ProviderUnavailable("Unexpected portal URL.")
     return url
+
+
+def _error_type(resp) -> str:
+    try:
+        body = resp.json()
+    except ValueError:
+        return ""
+    return str(body.get("error", "")) if isinstance(body, dict) else ""
+
+
+def revoke_subscription(subscription_id: str) -> None:
+    """End a subscription now, with no further charges (account deletion). Already gone counts as done."""
+    if not is_configured():
+        raise ProviderUnavailable("Payments aren't configured, so your plan can't be cancelled right now.")
+    try:
+        resp = httpx.delete(f"{_api()}/subscriptions/{subscription_id}", headers=_headers(), timeout=15, trust_env=False)
+        if resp.status_code == 403 and _error_type(resp) == "AlreadyCanceledSubscription":
+            return  # Polar's own "already cancelled" answer; any other 403 (e.g. a missing scope) is an error
+        if resp.status_code == 404:
+            # Could be a token for the wrong organization or environment: never assume the plan is gone.
+            logger.error("polar revoke: subscription %s not found with this token", subscription_id)
+        resp.raise_for_status()
+    except httpx.HTTPError as exc:
+        logger.warning("polar revoke failed: %s", _status_of(exc))
+        raise ProviderUnavailable("Couldn't cancel your plan with the payment provider. Please try again.") from exc

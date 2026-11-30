@@ -10,7 +10,7 @@ export default function ProfilePage() {
       <header>
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Profile</h1>
         <p className="mt-1 text-muted-foreground">
-          Your details, password and plan. Email preferences and API keys are in{" "}
+          Your details, sign-in email, password and plan, or delete your account. Email preferences and API keys are in{" "}
           <Link href="/settings" className="font-medium text-primary underline-offset-4 hover:underline">
             Settings
           </Link>

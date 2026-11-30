@@ -56,6 +56,8 @@ Each stage writes a `JobStage` row so the progress screen shows real status (no 
 | Method | Path | Purpose |
 |---|---|---|
 | GET/PATCH | `/me` | profile + credit balance (credits read-only) |
+| POST | `/me/delete` | delete the account: `{password}`, or `{confirm_email}` without a password; web sessions only, throttled; 409 while research runs (re-checked under the user-row lock); revokes every not-expired Polar plan first (a Polar 404 or any error → 503 and nothing deleted; only Polar's `AlreadyCanceledSubscription` counts as done); retires published Lab/survey slugs, deletes analytics events, stores `RetiredEmail` fingerprints of verified addresses. A signed subscription event for a deleted account is revoked at Polar |
+| allauth | `/_allauth/browser/v1/account/email` | change sign-in email (allauth `ACCOUNT_CHANGE_EMAIL`): needs a recent password check (`ACCOUNT_REAUTHENTICATION_REQUIRED`; 401 → `/auth/reauthenticate`, or Google re-sign-in); POST adds the new address unverified, PUT resends, DELETE cancels; the confirmed link makes it primary and removes the old one, which gets a notification. Rate-limited (`ACCOUNT_RATE_MANAGE_EMAIL`). Addresses another account uses (sign-in or verified) are refused; other accounts' pending claims on an address are released when someone signs up with it or adds it (`accounts.adapter`). Google sign-in matches verified addresses only (`SocialAccountAdapter.authenticate_by_email`), so a pending claim can never receive someone's Google login |
 | GET | `/dashboard/summary` | KPI counts (projects, reports, evidence, active jobs) — own data only |
 | GET/POST | `/api-keys` | list / issue MCP API key (raw key returned once; only SHA-256 stored) |
 | DELETE | `/api-keys/{id}` | revoke key |

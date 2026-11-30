@@ -165,3 +165,14 @@ class DataRequestNotice(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+def retire_published_slugs(projects) -> None:
+    """Keep the public addresses of published test pages and surveys from being claimed by someone else when their
+    project (or the whole account) is deleted: old QR codes and shared links must never collect sign-ups for a
+    stranger. Call before deleting `projects` (a queryset)."""
+    slugs = [
+        *LabPage.objects.filter(project__in=projects, published_at__isnull=False, slug__isnull=False).values_list("slug", flat=True),
+        *Survey.objects.filter(project__in=projects, published_at__isnull=False, slug__isnull=False).values_list("slug", flat=True),
+    ]
+    RetiredSlug.objects.bulk_create([RetiredSlug(slug=s) for s in slugs], ignore_conflicts=True)
