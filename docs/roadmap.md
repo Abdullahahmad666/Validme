@@ -48,7 +48,8 @@ Tick boxes as you go — Claude Code reads this file to know what's next.
 - [x] Error handling, job recovery, security review, analytics (first-party)
 - [x] Pre-deploy gate: dependency scans (pip-audit, npm audit) and `perf_check` (p95 + query budgets) in every ship-check; vitest 5
 - [x] Pre-deploy: hashed Python lockfile (`backend/requirements.lock`, installed with `--require-hashes`)
-- [ ] Deploy (Vercel + Render or Railway)
+- [x] Deploy readiness: gunicorn + WhiteNoise, `render.yaml` blueprint for Render's free plan (web server, Celery worker and scheduler in one service via `backend/bin/render-start.sh`, ~306 MB of 512 MB; free Key Value; Postgres at Neon), keep-alive GitHub Action, admin user from env; PostgreSQL `perf_check --evidence 2000 --strict` passed
+- [ ] Deploy (Vercel + Render): create the services from the blueprint and point the domains
 
 ## Marketing site
 - [x] Landing page (hero with animated preview, sources, problem, how it works, features, evidence-first, TAM/SAM/SOM, use cases, pricing, FAQ, final CTA)
@@ -132,7 +133,7 @@ Every week ends with a **gate day**: security-reviewer, research-quality/ui revi
 - [x] D2 Predicted vs actual panel
 - [x] D3 Assumptions auto-marked supported/contradicted (founder can override)
 - [x] D4 MCP tools for watches, Radar, Lab (scoped keys)
-- [x] D5 Gate + full regression/performance pass (PostgreSQL perf run still to do before deploy)
+- [x] D5 Gate + full regression/performance pass (PostgreSQL perf run done 8 Dec)
 
 ### Payments: move to Polar (Lemon Squeezy closed to new sign-ups)
 - [x] Polar provider: checkout, Standard Webhooks verification, order/subscription events, customer portal, sandbox/production switch

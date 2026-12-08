@@ -74,6 +74,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "lab.middleware.LabHostMiddleware",  # first: founder pages get their own URL map, headers and no cookies
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",  # serves the admin's CSS/JS from the app itself (no CDN needed)
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -117,6 +118,16 @@ TIME_ZONE = "UTC"
 USE_I18N = True
 USE_TZ = True
 STATIC_URL = "static/"
+STATIC_ROOT = BASE_DIR / "staticfiles"  # `collectstatic` writes here at build time; WhiteNoise serves it
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    # Hashed, compressed file names in production (cache forever); plain files while developing.
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+        if DEBUG
+        else "whitenoise.storage.CompressedManifestStaticFilesStorage"
+    },
+}
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 REST_FRAMEWORK = {
@@ -256,7 +267,8 @@ if GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET:
     }
 
 # Cache (throttling + allauth rate limits). Use Redis in production so limits are shared across workers.
-CACHES = {"default": env.cache("CACHE_URL", default="locmemcache://")}
+# In production, CACHE_URL may be left out: the same Redis as Celery is used (Render's free Key Value gives one URL).
+CACHES = {"default": env.cache("CACHE_URL", default="locmemcache://" if DEBUG else env("REDIS_URL", default="locmemcache://"))}
 if not DEBUG and "locmem" in CACHES["default"]["BACKEND"].lower():
     # Throttles, the anonymous-analytics cap and monitoring politeness need ONE cache shared by every web
     # and worker process. A per-process cache silently multiplies all of those limits.

@@ -1,0 +1,136 @@
+# Render Blueprint for ValidMe's backend: https://render.com/docs/blueprint-spec
+# Render → New → Blueprint → pick this repo. It creates the services below and asks for every `sync: false` value.
+#
+# Free plan, as set up here:
+# - validme-api (free web service) runs the web server AND the Celery worker + scheduler (bin/render-start.sh),
+#   because background workers and cron jobs aren't on Render's free plan.
+# - It sleeps after 15 minutes without traffic: .github/workflows/keep-alive.yml pings it every 10 minutes
+#   (set the KEEPALIVE_URL repository variable).
+# - validme-redis (free Key Value): Celery's queue and the shared cache. Free Key Value isn't persisted, so a restart
+#   can drop queued emails or checks; stuck research jobs are failed and refunded automatically.
+# - Database: Render's free Postgres is deleted after 30 days, so DATABASE_URL points at a free Postgres elsewhere
+#   (e.g. Neon or Supabase). See PRIVATE-remaining-work.md / docs for the steps.
+#
+# Paid upgrade path: set plan: starter on validme-api, add a `worker` service with
+#   startCommand: celery -A config worker --beat -l info   and set RUN_WORKER_IN_WEB=false on the web service
+#   (and raise WEB_CONCURRENCY there).
+# Frontend: deploy frontend/ on Vercel (BACKEND_URL = this service's URL).
+
+services:
+  - type: web
+    name: validme-api
+    runtime: python
+    plan: free
+    region: frankfurt
+    rootDir: backend
+    buildCommand: pip install --require-hashes -r requirements.lock && python manage.py collectstatic --noinput
+    startCommand: ./bin/render-start.sh
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      # --- Django
+      - key: DEBUG
+        value: "False"
+      - key: DJANGO_SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_HOSTS
+        sync: false # <this service>.onrender.com,<your domain>,<lab pages domain>
+      - key: FRONTEND_URL
+        sync: false # https://<your domain>
+      - key: CSRF_TRUSTED_ORIGINS
+        sync: false # https://<your domain>
+      - key: SESSION_COOKIE_SECURE
+        value: "True"
+      - key: BEHIND_TLS_PROXY
+        value: "True"
+      - key: USE_X_FORWARDED_HOST
+        value: "True"
+      - key: DRF_NUM_PROXIES
+        value: "2" # Vercel's proxy + Render's load balancer
+      - key: DATABASE_URL
+        sync: false # e.g. a Neon/Supabase Postgres URL with ?sslmode=require
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: validme-redis
+          property: connectionString
+      - key: RUN_WORKER_IN_WEB
+        value: "true"
+      # Memory: the free plan has 512 MB for the web server, worker and scheduler together.
+      - key: WEB_CONCURRENCY
+        value: "1"
+      - key: GUNICORN_THREADS
+        value: "4"
+      - key: CELERY_POOL
+        value: solo
+      - key: LOG_LEVEL
+        value: INFO
+      # --- Validation Lab (public test pages on their own domain)
+      - key: LAB_HOST
+        sync: false
+      - key: LAB_ORIGIN
+        sync: false
+      - key: LAB_ENCRYPTION_KEYS
+        sync: false
+      - key: LAB_HASH_KEY
+        generateValue: true
+      - key: CONTACT_EMAIL
+        sync: false
+      # --- Email
+      - key: EMAIL_PROVIDER
+        value: resend
+      - key: RESEND_API_KEY
+        sync: false
+      - key: RESEND_WEBHOOK_SECRET
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: ACCOUNT_EMAIL_VERIFICATION
+        value: mandatory
+      # --- Payments (Polar)
+      - key: POLAR_SERVER
+        value: production
+      - key: POLAR_ACCESS_TOKEN
+        sync: false
+      - key: POLAR_WEBHOOK_SECRET
+        sync: false
+      - key: CREDIT_PACKS
+        sync: false
+      - key: SUBSCRIPTION_PLANS
+        sync: false
+      # --- AI and research sources
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: BRAVE_SEARCH_API_KEY
+        sync: false
+      - key: EXA_API_KEY
+        sync: false
+      - key: STACKEXCHANGE_API_KEY
+        sync: false
+      - key: GITHUB_TOKEN
+        sync: false
+      - key: YOUTUBE_API_KEY
+        sync: false
+      - key: DATAFORSEO_LOGIN
+        sync: false
+      - key: DATAFORSEO_PASSWORD
+        sync: false
+      # --- /admin login (free plan has no shell): set these once, deploy, then delete the password
+      - key: DJANGO_SUPERUSER_USERNAME
+        sync: false
+      - key: DJANGO_SUPERUSER_EMAIL
+        sync: false
+      - key: DJANGO_SUPERUSER_PASSWORD
+        sync: false
+      # --- Sign-in with Google (optional)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+
+  - type: keyvalue
+    name: validme-redis
+    plan: free
+    region: frankfurt
+    maxmemoryPolicy: noeviction # Celery's queue must never be evicted
+    ipAllowList: [] # only Render services can connect
