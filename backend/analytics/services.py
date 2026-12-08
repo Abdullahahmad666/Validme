@@ -46,7 +46,7 @@ def track(name: str, *, user=None, props: dict | None = None, source: str = "ser
     try:
         # Savepoint: a failed insert must not poison the caller's transaction (e.g. a refund).
         with transaction.atomic():
-            AnalyticsEvent.objects.create(
+            event = AnalyticsEvent.objects.create(
                 name=name[:40],
                 source=source,
                 user=user if getattr(user, "is_authenticated", False) else None,
@@ -55,3 +55,22 @@ def track(name: str, *, user=None, props: dict | None = None, source: str = "ser
             )
     except Exception:  # noqa: BLE001 - analytics is best-effort
         logger.exception("analytics event %s not recorded", name)
+        return
+    _forward(event)
+
+
+def _forward(event) -> None:
+    """Optional copy to PostHog, after the surrounding transaction commits (a rolled-back action sends nothing)."""
+    from analytics import posthog
+
+    if not posthog.enabled():
+        return
+    args = (event.name, event.user_id, event.props, event.source, event.path, event.created_at.isoformat())
+
+    def send() -> None:
+        try:
+            posthog.send_event.delay(*args)
+        except Exception:  # noqa: BLE001 - e.g. the queue is down: analytics never breaks the product
+            logger.warning("posthog event %s not queued", event.name)
+
+    transaction.on_commit(send)

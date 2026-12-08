@@ -115,6 +115,9 @@ services:
         sync: false
       - key: DATAFORSEO_PASSWORD
         sync: false
+      # --- Product analytics (optional): PostHog project API key; events are sent server-side only
+      - key: POSTHOG_API_KEY
+        sync: false
       # --- /admin login (free plan has no shell): set these once, deploy, then delete the password
       - key: DJANGO_SUPERUSER_USERNAME
         sync: false

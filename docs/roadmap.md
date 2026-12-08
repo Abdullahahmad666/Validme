@@ -61,8 +61,9 @@ Tick boxes as you go — Claude Code reads this file to know what's next.
 - [x] Change sign-in email from the profile (allauth change-email: verified by a link to the new address, old address notified, taken addresses refused) and delete account (password or typed email, refused while research runs, Polar plan revoked first, retired-email fingerprint so the free credit can't be collected twice)
 - [ ] Narrated, audio-described cut of the demo video (WCAG 2.2 AA 1.2.5; the current cut is music only with a text alternative, which meets 1.2.3 but not 1.2.5), plus a WebVTT captions track for the narration
 - [x] Final plan prices + allowances: both — Founder $19/mo, Pro $39/mo subscriptions plus $19/$49 credit packs (Week 10)
+- [x] Privacy policy lists the service providers (Vercel, Render, Neon, Resend, Anthropic, Brave/Exa, PostHog, Turnstile) and product analytics; cookie page says analytics use no cookies
 - [ ] Real support inbox (`NEXT_PUBLIC_CONTACT_EMAIL`), social links (`SOCIAL_LINKS`), legal review of policies
-- [ ] Analytics vendor via `registerAnalyticsHandler`; server-side `first_research_started`, `first_report_completed`, `subscription_started`
+- [x] Analytics: first-party events copied server-side to PostHog when `POSTHOG_API_KEY` is set (no browser script, no cookies, no IP, pseudonymous ids, personless anonymous events, sent after commit via Celery); `first_research_started`, `first_report_completed`, `subscription_started` recorded server-side
 
 ## UI v2: glass and charts
 - [x] Glass app shell (frosted cards, AA contrast kept, solid fallback for reduced transparency)

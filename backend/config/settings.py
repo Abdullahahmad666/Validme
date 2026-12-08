@@ -369,6 +369,9 @@ MONITORING_AI_DAILY = {
 EVIDENCE_PREVIEW_LIMIT = env.int("EVIDENCE_PREVIEW_LIMIT", default=10)
 # Global cap on anonymous analytics events per day (storage guard on top of the per-IP throttle).
 ANALYTICS_ANON_DAILY_CAP = env.int("ANALYTICS_ANON_DAILY_CAP", default=20000)
+# Optional: copy recorded events to PostHog (server-side only: no cookies, no browser script, no IPs).
+POSTHOG_API_KEY = env("POSTHOG_API_KEY", default="")  # the project API key (phc_...), not a personal key
+POSTHOG_HOST = env("POSTHOG_HOST", default="https://eu.i.posthog.com")
 
 # Payments: Polar is the merchant of record (handles tax/VAT). Without these, buying is closed.
 POLAR_ACCESS_TOKEN = env("POLAR_ACCESS_TOKEN", default="")

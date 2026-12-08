@@ -433,3 +433,12 @@ def test_renewal_after_a_plan_change_grants_the_new_plans_credits(client, user, 
     post_hook(client, _invoice(order_id="ord_p", reason="subscription_cycle", product_id="prod-pro-m"))
     user.refresh_from_db()
     assert user.credits == before + 10
+
+
+def test_a_new_subscription_is_recorded_once_as_started(client, user, plans):
+    from analytics.models import AnalyticsEvent
+
+    post_hook(client, _sub_event(user))
+    post_hook(client, _sub_event(user, event="subscription.updated", at=1))
+    started = AnalyticsEvent.objects.filter(name="subscription_started", user=user)
+    assert started.count() == 1 and started.get().props == {"plan": "founder", "interval": "month"}
