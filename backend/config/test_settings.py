@@ -43,3 +43,6 @@ CELERY_TASK_EAGER_PROPAGATES = True  # a failing task fails the test
 # Fixed test-only Fernet key (pytest runs with DEBUG off, which forbids the dev fallback key).
 LAB_ENCRYPTION_KEYS = ["dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHR0dHQ="]
 LAB_HASH_KEY = "test-hash-key"
+
+# Tests never run collectstatic: no manifest needed.
+STORAGES = {**STORAGES, "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}}  # noqa: F405

@@ -48,7 +48,8 @@ Tick boxes as you go — Claude Code reads this file to know what's next.
 - [x] Error handling, job recovery, security review, analytics (first-party)
 - [x] Pre-deploy gate: dependency scans (pip-audit, npm audit) and `perf_check` (p95 + query budgets) in every ship-check; vitest 5
 - [x] Pre-deploy: hashed Python lockfile (`backend/requirements.lock`, installed with `--require-hashes`)
-- [ ] Deploy (Vercel + Render or Railway)
+- [x] Deploy readiness: gunicorn + WhiteNoise, `render.yaml` blueprint for Render's free plan (web server, Celery worker and scheduler in one service via `backend/bin/render-start.sh`, ~306 MB of 512 MB; free Key Value; Postgres at Neon), keep-alive GitHub Action, admin user from env; PostgreSQL `perf_check --evidence 2000 --strict` passed
+- [ ] Deploy (Vercel + Render): create the services from the blueprint and point the domains
 
 ## Marketing site
 - [x] Landing page (hero with animated preview, sources, problem, how it works, features, evidence-first, TAM/SAM/SOM, use cases, pricing, FAQ, final CTA)
@@ -60,8 +61,9 @@ Tick boxes as you go — Claude Code reads this file to know what's next.
 - [x] Change sign-in email from the profile (allauth change-email: verified by a link to the new address, old address notified, taken addresses refused) and delete account (password or typed email, refused while research runs, Polar plan revoked first, retired-email fingerprint so the free credit can't be collected twice)
 - [ ] Narrated, audio-described cut of the demo video (WCAG 2.2 AA 1.2.5; the current cut is music only with a text alternative, which meets 1.2.3 but not 1.2.5), plus a WebVTT captions track for the narration
 - [x] Final plan prices + allowances: both — Founder $19/mo, Pro $39/mo subscriptions plus $19/$49 credit packs (Week 10)
+- [x] Privacy policy lists the service providers (Vercel, Render, Neon, Resend, Anthropic, Brave/Exa, PostHog, Turnstile) and product analytics; cookie page says analytics use no cookies
 - [ ] Real support inbox (`NEXT_PUBLIC_CONTACT_EMAIL`), social links (`SOCIAL_LINKS`), legal review of policies
-- [ ] Analytics vendor via `registerAnalyticsHandler`; server-side `first_research_started`, `first_report_completed`, `subscription_started`
+- [x] Analytics: first-party events copied server-side to PostHog when `POSTHOG_API_KEY` is set (no browser script, no cookies, no IP, pseudonymous ids, personless anonymous events, sent after commit via Celery); `first_research_started`, `first_report_completed`, `subscription_started` recorded server-side
 
 ## UI v2: glass and charts
 - [x] Glass app shell (frosted cards, AA contrast kept, solid fallback for reduced transparency)
@@ -132,7 +134,7 @@ Every week ends with a **gate day**: security-reviewer, research-quality/ui revi
 - [x] D2 Predicted vs actual panel
 - [x] D3 Assumptions auto-marked supported/contradicted (founder can override)
 - [x] D4 MCP tools for watches, Radar, Lab (scoped keys)
-- [x] D5 Gate + full regression/performance pass (PostgreSQL perf run still to do before deploy)
+- [x] D5 Gate + full regression/performance pass (PostgreSQL perf run done 8 Dec)
 
 ### Payments: move to Polar (Lemon Squeezy closed to new sign-ups)
 - [x] Polar provider: checkout, Standard Webhooks verification, order/subscription events, customer portal, sandbox/production switch

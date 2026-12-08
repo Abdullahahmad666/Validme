@@ -172,6 +172,7 @@ def _subscription_event(sub_id: str, data: dict) -> str:
 
     mapped = plan_for_product(data.get("product_id"))
     meta = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    new_subscription = False
     with transaction.atomic():
         sub = Subscription.objects.select_for_update().filter(provider_subscription_id=sub_id).first()
         if mapped is None and sub is None:
@@ -196,6 +197,7 @@ def _subscription_event(sub_id: str, data: dict) -> str:
                         raise WebhookRetry(f"couldn't revoke subscription {sub_id} of a deleted account") from exc
                 return "revoked subscription of a deleted account"
             sub = Subscription(user=user, provider=provider.NAME, provider_subscription_id=sub_id)
+            new_subscription = True
         event_at = _dt(data.get("modified_at")) or _dt(data.get("created_at"))
         if event_at and sub.provider_updated_at and event_at < sub.provider_updated_at:
             return "ignored stale event"  # a retried or out-of-order delivery must not undo a newer state
@@ -210,6 +212,8 @@ def _subscription_event(sub_id: str, data: dict) -> str:
         sub.status = status[:20]
         sub.provider_updated_at = event_at or sub.provider_updated_at
         sub.save()
+    if new_subscription:
+        track("subscription_started", user=sub.user, props={"plan": sub.plan, "interval": sub.interval})
     track("subscription_updated", user=sub.user, props={"plan": sub.plan, "status": sub.status})
     return f"subscription {sub.status}"
 

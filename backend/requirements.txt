@@ -11,3 +11,5 @@ jsonschema>=4.23
 pytest>=8
 pytest-django>=4.9
 ruff>=0.6
+gunicorn>=23
+whitenoise>=6.8

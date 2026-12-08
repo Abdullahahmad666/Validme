@@ -1,7 +1,8 @@
 /**
- * First-party analytics: events go to our own API (POST /api/analytics/events), never to a third party.
- * No cookies are set, no IP or user agent is stored, and nothing is sent when the browser asks not to be
- * tracked (Global Privacy Control or Do Not Track).
+ * First-party analytics: events go to our own API (POST /api/analytics/events); no third-party script runs in the
+ * browser. No cookies are set, no IP or user agent is stored, and nothing is sent when the browser asks not to be
+ * tracked (Global Privacy Control or Do Not Track). The server may copy the cleaned events to PostHog
+ * (backend/analytics/posthog.py: pseudonymous id, no IP, no free text) when POSTHOG_API_KEY is set.
  *
  * Client events (the server drops anything else; keep in sync with backend/analytics/services.py):
  *  hero_cta_clicked · sample_report_opened · pricing_viewed · signup_started · signup_completed ·

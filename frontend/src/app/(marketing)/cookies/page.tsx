@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { DraftNotice, PageHeader, Prose } from "@/components/marketing/PageShell";
 import { Container, Section } from "@/components/marketing/primitives";
@@ -47,7 +48,10 @@ export default function CookiesPage() {
             <h2>What we don&apos;t use</h2>
             <ul>
               <li>No advertising or cross-site tracking cookies.</li>
-              <li>No third-party analytics cookies today. If we add analytics, we&apos;ll update this page first.</li>
+              <li>
+                No analytics cookies. We measure which features are used from our own server, without cookies (see the{" "}
+                <Link href="/privacy">privacy policy</Link>).
+              </li>
             </ul>
 
             <h2>Google sign-in</h2>

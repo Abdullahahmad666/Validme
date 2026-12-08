@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       <PageHeader eyebrow="Legal" title="Privacy policy" lead="What we collect, why, and who it's shared with, in plain language." />
       <Section className="pt-12">
         <Container className="max-w-3xl">
-          <DraftNotice updated="17 November 2026" />
+          <DraftNotice updated="8 December 2026" />
           <Prose>
             <h2>What we collect</h2>
             <ul>
@@ -40,6 +40,12 @@ export default function PrivacyPage() {
                 <strong>Technical data:</strong> standard server logs (such as IP address, browser and request time)
                 used for security and debugging.
               </li>
+              <li>
+                <strong>Product analytics:</strong> which pages and features are used (for example &ldquo;pricing
+                viewed&rdquo; or &ldquo;report exported&rdquo;), recorded by our own server without cookies, without your
+                IP address and without the content of your ideas. Nothing is recorded when your browser sends Do Not Track
+                or Global Privacy Control.
+              </li>
             </ul>
 
             <h2>How we use it</h2>
@@ -47,6 +53,7 @@ export default function PrivacyPage() {
               <li>To run the research you request and produce your reports.</li>
               <li>To keep your account secure, prevent abuse (for example rate limits) and enforce plan allowances.</li>
               <li>To send account emails such as email verification and password resets.</li>
+              <li>To understand which features help founders, so we can improve them (product analytics, above).</li>
               <li>
                 If you watch competitor pages, to send a weekly digest of what changed. It goes only to a verified
                 address, has no tracking pixels, and you can turn it off in Settings or from the link in every email.
@@ -86,10 +93,32 @@ export default function PrivacyPage() {
               Payments are handled by Polar, our merchant of record. You enter card details on their checkout, never
               on our pages; we receive your order and subscription status, not your card number.
             </p>
-            <p>
-              We also rely on infrastructure providers (hosting, database and email delivery). The specific providers will
-              be listed here before public launch.
-            </p>
+            <p>We also rely on these service providers, who process data only to provide their service to us:</p>
+            <ul>
+              <li>
+                <strong>Vercel</strong> (website hosting) and <strong>Render</strong> (application servers and job queue),
+                which handle every request to {BRAND_NAME};
+              </li>
+              <li>
+                <strong>Neon</strong> (database), which stores your account, projects and research data;
+              </li>
+              <li>
+                <strong>Resend</strong> (email delivery), which receives your email address and the content of the account
+                emails and digests we send you;
+              </li>
+              <li>
+                <strong>Anthropic</strong> (AI model provider) and <strong>Brave Search</strong> or <strong>Exa</strong>{" "}
+                (web search), which receive research queries and collected evidence as described above;
+              </li>
+              <li>
+                <strong>PostHog</strong> (product analytics), which receives the product analytics events described
+                above, with a pseudonymous id instead of your name or email;
+              </li>
+              <li>
+                <strong>Cloudflare Turnstile</strong>, if it&apos;s turned on for Validation Lab forms, to tell people from
+                bots.
+              </li>
+            </ul>
 
             <h2>If you join a waitlist or answer a survey on a test page</h2>
             <p>
